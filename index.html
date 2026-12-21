@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>做題系統</title>
+<meta name="claude:search" content="醫學考試題庫練習網站：依科目、出處、年份挑題目來做，練習或模擬考兩種模式，作答後看答案與詳解、寫自己的筆記。附作答紀錄、錯題本與題庫管理，像一個可篩選標籤的線上刷題系統。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script>(function(){var d=document.documentElement,p="paper",m="auto";try{p=localStorage.getItem("qb.pal")||"";m=localStorage.getItem("qb.mode")||"";if(!p&&!m){var k=localStorage.getItem("qb.look");if(k==="night"){p="paper";m="dark";}else if(k==="paper"||k==="jade"||k==="indigo"){p=k==="indigo"?"indigo":"paper";m="light";}}}catch(e){}if(!/^(paper|indigo|wisteria|oolong|scrubs|sheet|marker|ink)$/.test(p))p="paper";if(!/^(light|dark|auto)$/.test(m))m="auto";d.setAttribute("data-pal",p);d.setAttribute("data-look",m);var q=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;d.setAttribute("data-mode",m==="auto"?(q&&q.matches?"dark":"light"):m);})();</script>
+<link rel="stylesheet" href="css/app.css">
+<!--
+  檔案結構（詳見 README.md）
+    index.html        頁面骨架
+    css/app.css       全部樣式
+    js/lib/           第三方程式庫（marked、DOMPurify）
+    js/core.js        小工具、狀態、標籤、題目資料模型、篩選、個人資料存取
+    js/practice.js    頁首、外觀設定（配色）、整頁 render、使用說明、做題首頁
+    js/picker.js      選題目做：依範圍／依出處挑題
+    js/notes.js       Markdown 顯示、筆記編輯器、「我的筆記」頁
+    js/session.js     開始作答、題目卡片、作答中、結果、作答紀錄、錯題本
+    js/bank.js        題庫管理、題目編輯器、手動匯入、匯出、完整備份
+    js/events.js      全頁事件處理
+    js/config.js      Supabase 專案網址與 publishable key
+    js/supa.js        Supabase 連線、登入身分、資料存取、圖片
+    js/qload.js       題目下載與瀏覽器快取
+    js/account.js     帳號（登入、登出）、管理員從檔案匯入
+    js/sync.js        題目包、啟動（最後載入）
+    tags.json         標籤設定：科目頁籤、標籤順序、英文名稱
+    katex/            公式顯示（需要時才載入）
+-->
+</head>
+<body>
+<header class="top"><div class="topin">
+  <div class="brand" aria-label="做題系統"><span class="mark" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" class="mk-track" stroke-width="5"/><path d="M22 4a18 18 0 1 1-17.1 23.6" fill="none" class="mk-arc" stroke-width="5" stroke-linecap="round"/><path d="M15 22.5l5 5 9-10" fill="none" class="mk-check" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>做<i>題</i>系統</b></div>
+  <nav id="nav"></nav>
+  <span class="spacer"></span>
+  <span class="hstat" id="hstat"></span>
+  <div class="status" id="status"><span class="dot"></span>載入中…</div>
+  <button class="lookbtn" id="acctbtn" data-act="acct" title="帳號">登入</button>
+  <button class="lookbtn" id="themebtn" data-act="appear" aria-haspopup="true" aria-expanded="false" title="外觀設定">外觀</button>
+</div></header>
+<div id="appear" hidden role="dialog" aria-label="外觀設定"></div>
+<main id="app"></main>
+<div id="modal"></div>
+<div id="modal2"></div>
+<div id="toast"></div>
+<script src="js/lib/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/supa.js"></script>
+<script src="js/lib/marked.min.js"></script>
+<script src="js/lib/purify.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/picker.js"></script>
+<script src="js/notes.js"></script>
+<script src="js/session.js"></script>
+<script src="js/bank.js"></script>
+<script src="js/events.js"></script>
+<script src="js/qload.js"></script>
+<script src="js/account.js"></script>
+<script src="js/sync.js"></script>
+</body>
+</html>
