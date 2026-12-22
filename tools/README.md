@@ -51,10 +51,11 @@ js 檔都是一般 script，共用同一個全域範圍，載入順序寫在 ind
 
 | 表／位置 | 內容 | 誰能讀／寫 |
 |---|---|---|
-| `questions` | 每題一列：`id`、`data`（題目 JSON）、`is_public`、`updated_at` | 公開題所有人讀；鎖定題成員和管理員讀；管理員寫 |
-| `members` | `email`、`role`（`reader`＝成員、`admin`＝管理員） | 本人讀自己那列；管理員讀寫全部 |
+| `questions` | 每題一列：`id`、`data`（題目 JSON）、`is_public`、`grp`（書名＝出處標籤第一段，資料庫自動算）、`updated_at` | 公開題所有人讀；鎖定題：全部成員、管理員、被開放這本書的部分成員讀；管理員寫 |
+| `members` | `email`、`role`（`reader`＝成員（全部）、`partial`＝成員（部分）、`admin`＝管理員） | 本人讀自己那列；管理員讀寫全部 |
+| `member_books` | `email`、`grp`：部分成員可以看哪幾本書 | 本人讀自己的；管理員讀寫全部 |
 | `user_data` | `user_id`、`key`（題目 id＝筆記收藏錯題本；`_h/s/<id>`＝作答紀錄）、`data` | 只有本人 |
-| Storage `qimg`（私有） | `pub/<雜湊>.<副檔名>` 公開題圖片；`lock/…` 鎖定題圖片 | pub 所有人讀；lock 成員和管理員讀；管理員寫 |
+| Storage `qimg`（私有） | `pub/<雜湊>.<副檔名>` 公開題圖片；`lock/…` 鎖定題圖片 | pub 所有人讀；lock：看得到引用它的題目才讀得到；管理員寫 |
 
 規則（RLS）和建表 SQL 在根目錄 `README.md`。免費方案上限：資料庫 500 MB、Storage 1 GB。
 

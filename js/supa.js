@@ -3,7 +3,9 @@
  *
  * 資料放在哪裡（Supabase 專案裡）
  *   questions   每題一列：id、data（題目內容 JSON）、is_public（公開／鎖定）、updated_at
- *   members     成員名單：email、role（reader＝成員，可看鎖定題；admin＝管理員，可改題目、管成員）
+ *   members     成員名單：email、role（reader＝成員，可看全部鎖定題；partial＝成員，只看部分書；admin＝管理員）
+ *   member_books  partial 成員可以看哪幾本書：email、grp（書名＝出處標籤的第一段）
+ *   questions.grp 每題屬於哪本書，資料庫依出處標籤自動算
  *   user_data   每個人自己的資料：user_id、key、data
  *                 key＝題目 id        → 筆記、收藏、錯題本
  *                 key＝_h/s/<id>      → 作答紀錄
@@ -17,6 +19,8 @@ const SB=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:tr
 
 /* 題目沒有指定公開或鎖定時的預設：
  * 出處是醫師國考、或沒有出處 → 公開；其他出處（教科書、題庫書）→ 鎖定 */
+/* 題目屬於哪本書（出處標籤的第一段），和資料庫裡 questions.grp 的算法一樣 */
+function bookOf(tags){const t=(tags||[]).find(x=>typeof x==='string'&&x.startsWith('出處:'));return t?t.slice(3).split('/')[0]:'';}
 function autoPub(tags){return !(tags||[]).some(t=>/^出處:/.test(t)&&!/^出處:醫師國考/.test(t));}
 
 function sbErr(e){
@@ -53,11 +57,12 @@ async function sbAll(build,onPage){const out=[],P=1000;
   return out;}
 
 /* ----- 登入身分 ----- */
-const ME={user:null,email:'',role:null};
+const ME={user:null,email:'',role:null,books:[]};
 async function loadMe(){
   const {data}=await SB.auth.getSession();const s=data&&data.session;
   ME.user=s?s.user:null;ME.email=String((ME.user&&ME.user.email)||'').toLowerCase();ME.role=null;
-  if(ME.user){const r=await SB.from('members').select('role').eq('email',ME.email).maybeSingle();if(!r.error&&r.data)ME.role=r.data.role;}
+  if(ME.user){const r=await SB.from('members').select('role').eq('email',ME.email).maybeSingle();if(!r.error&&r.data)ME.role=r.data.role;
+    if(ME.role==='partial'){const b=await SB.from('member_books').select('grp').eq('email',ME.email);if(!b.error)ME.books=b.data.map(x=>x.grp).sort();}}
 }
 /* 登入／登出（包括在別的分頁）後重新載入，題目快取會依新身分重來 */
 function watchAuth(){SB.auth.onAuthStateChange((ev,s)=>{const id=s&&s.user?s.user.id:null;if(id!==(ME.user?ME.user.id:null))setTimeout(()=>location.reload(),50);});}

@@ -1,7 +1,7 @@
 "use strict";
 /* ============ 帳號：登入、登出、身分；管理員從檔案匯入 ============ */
 
-const ROLE_NAME={admin:'管理員',reader:'成員'};
+const ROLE_NAME={admin:'管理員',reader:'成員（全部）',partial:'成員（部分）'};
 /* MD5（Gravatar 頭像網址用；瀏覽器內建的 crypto 沒有 MD5） */
 function md5hex(str){
   const b=new TextEncoder().encode(str),n=((b.length+8>>6)+1)*16,w=new Array(n).fill(0);
@@ -51,12 +51,12 @@ function openAcct(){
   openModal(`<div class="mhead"><h2>帳號</h2><button class="btn sm ghost" data-act="close">✕</button></div>
   <div class="acct-head">${avHTML()}<div><b>${esc(avName())}</b>${role}<div class="small muted">${esc(S.email)}</div></div></div>
   <p class="small muted">頭像來自 <a href="https://gravatar.com" target="_blank" rel="noopener">Gravatar</a>：用這個 email 到 Gravatar 設定大頭照，這裡就會顯示；沒設定就顯示名字的第一個字。</p>
-  <p class="small muted">${S.role?'你看得到所有題目，包括鎖定題。':'你看得到公開題目。若需要看鎖定題，請題庫管理者把這個 email 加為成員，之後重新整理即可。'}</p>
+  <p class="small muted">${S.role==='admin'||S.role==='reader'?'你看得到所有題目，包括鎖定題。':S.role==='partial'?(S.books&&S.books.length?`你看得到公開題目，以及這些書的鎖定題：${S.books.map(esc).join('、')}。`:'你看得到公開題目；目前還沒有開放任何一本書的鎖定題。'):'你看得到公開題目。若需要看鎖定題，請題庫管理者把這個 email 加為成員，之後重新整理即可。'}</p>
   <div class="row-btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="acct-out">登出</button></div>
   ${S.canEdit?`<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
   <h3 style="margin:0 0 6px">成員</h3>
-  <p class="small muted">成員登入後看得到鎖定題；管理員還可以改題目、管理成員。對方要用這裡填的 email 登入，加入後重新整理網頁就生效。</p>
-  <div class="row-btns" style="flex-wrap:wrap;gap:6px;margin-top:8px"><input type="email" id="mem-email" placeholder="email" style="flex:1;min-width:12em"><select id="mem-role"><option value="reader">成員</option><option value="admin">管理員</option></select><button class="btn pri" data-act="mem-add">加入</button></div>
+  <p class="small muted">「全部」看得到所有鎖定題；「部分」只看得到你勾選的書；管理員還可以改題目、管理成員。對方要用這裡填的 email 登入，設定後重新整理網頁就生效。</p>
+  <div class="row-btns" style="flex-wrap:wrap;gap:6px;margin-top:8px"><input type="email" id="mem-email" placeholder="email" style="flex:1;min-width:12em"><select id="mem-role"><option value="reader">成員（全部）</option><option value="partial">成員（部分）</option><option value="admin">管理員</option></select><button class="btn pri" data-act="mem-add">加入</button></div>
   <div id="mem-list" class="small" style="margin-top:10px">載入中…</div>
   <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
   <h3 style="margin:0 0 6px">給 Claude 的題庫資料</h3>
@@ -81,15 +81,44 @@ async function sendLink(){
 }
 
 /* ----- 管理員：成員 ----- */
+const MEM={list:[],books:new Map(),open:null};
+/* 鎖定題有哪些書（題數），給勾選用 */
+function lockedBooks(){const m=new Map();for(const q of S.questions.values()){if(q.pub!==false)continue;const b=bookOf(q.tags);if(b)m.set(b,(m.get(b)||0)+1);}
+  return [...m].sort((a,b)=>a[0].localeCompare(b[0]));}
 async function loadMembers(){const el=$('#mem-list');if(!el)return;
-  const {data,error}=await SB.from('members').select('email,role').order('email');
-  if(error){el.textContent='讀取失敗：'+error.message;return;}
-  el.innerHTML=data.length?data.map(m=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(m.email)}</span><span class="acct-role" style="margin:0">${esc(ROLE_NAME[m.role]||m.role)}</span>${m.email===S.email?'<span class="muted">（你）</span>':`<button class="btn sm ghost" data-act="mem-del" data-email="${esc(m.email)}">移除</button>`}</div>`).join(''):'<span class="muted">還沒有成員</span>';}
+  const [a,b]=await Promise.all([SB.from('members').select('email,role').order('email'),SB.from('member_books').select('email,grp')]);
+  if(a.error){el.textContent='讀取失敗：'+a.error.message;return;}
+  if(b.error){el.textContent=/member_books/.test(b.error.message)?'資料庫還沒有「部分開放」的設定，請先在 Supabase 執行 README 裡的 SQL（第 3 段）。':'讀取失敗：'+b.error.message;return;}
+  MEM.list=a.data;MEM.books=new Map();for(const r of b.data){if(!MEM.books.has(r.email))MEM.books.set(r.email,new Set());MEM.books.get(r.email).add(r.grp);}
+  renderMembers();}
+function renderMembers(){const el=$('#mem-list');if(!el)return;
+  if(!MEM.list.length){el.innerHTML='<span class="muted">還沒有成員</span>';return;}
+  const all=lockedBooks();
+  el.innerHTML=MEM.list.map(m=>{const me=m.email===S.email,bs=MEM.books.get(m.email)||new Set(),open=MEM.open===m.email;
+    const sum=m.role==='partial'?(bs.size?`${bs.size} 本書`:'尚未開放任何書'):'';
+    return `<div class="mem-row${open?' open':''}"><div class="mem-top"><span class="mem-email">${esc(m.email)}</span><span class="acct-role" style="margin:0">${esc(ROLE_NAME[m.role]||m.role)}</span>${sum?`<span class="muted">${esc(sum)}</span>`:''}
+      ${me?'<span class="muted">（你）</span>':`<button class="btn sm ghost" data-act="mem-edit" data-email="${esc(m.email)}">${open?'收起':'設定'}</button><button class="btn sm ghost" data-act="mem-del" data-email="${esc(m.email)}">移除</button>`}</div>
+      ${open?`<div class="mem-edit" data-email="${esc(m.email)}">
+        <div class="seg" style="margin:8px 0">${['reader','partial','admin'].map(r=>`<button class="${m.role===r?'on':''}" data-act="mem-role" data-email="${esc(m.email)}" data-v="${r}">${ROLE_NAME[r]}</button>`).join('')}</div>
+        ${m.role==='partial'?(all.length?`<div class="mem-books">${all.map(([b,n])=>`<label class="check"><input type="checkbox" value="${esc(b)}" ${bs.has(b)?'checked':''}><span>${esc(b)} <span class="muted">${n.toLocaleString()} 題</span></span></label>`).join('')}</div>
+          <div class="row-btns" style="justify-content:flex-end;margin-top:8px"><button class="btn sm pri" data-act="mem-save" data-email="${esc(m.email)}">儲存開放的書</button></div>`:'<p class="muted">目前沒有鎖定題。</p>'):''}
+      </div>`:''}</div>`;}).join('');}
 async function addMember(){const i=$('#mem-email'),email=(i&&i.value||'').trim().toLowerCase(),role=($('#mem-role')||{}).value||'reader';
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('請輸入正確的 email');return;}
   const {error}=await SB.from('members').upsert({email,role});
   if(error){toast('加入失敗：'+error.message);return;}
-  i.value='';toast(`已把 ${email} 設為${ROLE_NAME[role]}`);loadMembers();}
+  i.value='';toast(`已把 ${email} 設為${ROLE_NAME[role]}`+(role==='partial'?'，請勾選要開放的書':''));MEM.open=role==='partial'?email:MEM.open;loadMembers();}
+async function setMemberRole(email,role){
+  const {error}=await SB.from('members').update({role}).eq('email',email);
+  if(error){toast('更新失敗：'+error.message);return;}
+  if(role!=='partial'){await SB.from('member_books').delete().eq('email',email);}
+  toast(`已把 ${email} 改為${ROLE_NAME[role]}`);loadMembers();}
+async function saveMemberBooks(email){
+  const box=document.querySelector(`.mem-edit[data-email="${CSS.escape(email)}"]`);if(!box)return;
+  const want=[...box.querySelectorAll('.mem-books input:checked')].map(x=>x.value);
+  const d=await SB.from('member_books').delete().eq('email',email);if(d.error){toast('儲存失敗：'+d.error.message);return;}
+  if(want.length){const r=await SB.from('member_books').insert(want.map(grp=>({email,grp})));if(r.error){toast('儲存失敗：'+r.error.message);return;}}
+  toast(`已開放 ${want.length} 本書給 ${email}`);MEM.open=null;loadMembers();}
 async function removeMember(email){
   if(!await ask(`把 ${email} 移出成員？對方之後就看不到鎖定題了。`,'移除'))return;
   const {error}=await SB.from('members').delete().eq('email',email);
@@ -194,6 +223,9 @@ document.addEventListener('click',async e=>{
       toast(`已下載 ${out.length} 題`);break;}
     case 'mem-add':addMember();break;
     case 'mem-del':removeMember(el.dataset.email);break;
+    case 'mem-edit':MEM.open=MEM.open===el.dataset.email?null:el.dataset.email;renderMembers();break;
+    case 'mem-role':setMemberRole(el.dataset.email,el.dataset.v);break;
+    case 'mem-save':saveMemberBooks(el.dataset.email);break;
     case 'hidebanner':S.hideBanner=true;render();break;
     case 'bpub':{const v=el.dataset.v==='1',ids=[...S.bank.sel].filter(id=>{const q=S.questions.get(id);return q&&q.pub!==v;});
       if(!ids.length){toast(v?'選取的題目都已經是公開':'選取的題目都已經是鎖定');break;}

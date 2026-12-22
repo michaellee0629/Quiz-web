@@ -940,3 +940,11 @@ details.help summary{cursor:pointer;font-weight:700}
 .tag.lock{color:var(--accent);border-color:var(--accent);background:transparent}
 .acct-role{display:inline-block;font-size:13px;padding:1px 9px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);margin-left:6px}
 .imp-log{font-family:ui-monospace,monospace;font-size:12.5px;white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
+
+.mem-row{border-bottom:1px solid var(--line);padding:6px 0}
+.mem-top{display:flex;align-items:center;gap:8px}
+.mem-top>*{flex:none;white-space:nowrap}
+.mem-top>.mem-email{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mem-edit{padding:2px 0 8px}
+.mem-books{display:grid;gap:6px;max-height:240px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg)}
+.mem-books .check{display:flex;gap:8px;align-items:flex-start}

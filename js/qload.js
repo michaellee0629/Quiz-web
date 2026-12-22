@@ -94,7 +94,7 @@ async function syncQuestions(){
 }
 async function loadQuestions(){
   const timer=setTimeout(()=>{if(!S.loaded){S.status='slow';renderStatus();}},10000);
-  QL.idb=await idbOpen();QL.who=(S.uid||'anon')+':'+(S.role||'');
+  QL.idb=await idbOpen();QL.who=(S.uid||'anon')+':'+(S.role||'')+(S.role==='partial'?':'+fnv((S.books||[]).join('|')):'');
   const c=await idbLoad();
   if(c&&c.who!==QL.who){await idbWipe();}
   else if(c&&c.map.size&&!S.questions.size){
