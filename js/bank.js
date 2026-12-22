@@ -90,7 +90,7 @@ async function bankTag(id,t,add){const q=S.questions.get(id);if(!q)return;const 
 const IC_NOTE='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 function qMetaHTML(q,o={}){const m=mine(q.id),r=st(q.id);
   const stat=[m.star?'<span class="qi-star" title="已收藏">★</span>':'',o.noteIcon&&(m.note||'').trim()?`<span class="qi-ic" title="有筆記">${IC_NOTE}</span>`:'',(r.right||r.wrong)?`<span class="qi-rec" title="作答紀錄"><span class="ok">✓${r.right||0}</span><span class="bad">✗${r.wrong||0}</span></span>`:''].join('');
-  return `<div class="qi-meta">${o.num?`<span class="qi-no">${o.num}</span>`:''}<span class="qi-type">${TYPE_NAME[q.type]}${q.type!=='short'&&!o.noAns?`<b>${ansLetters(q)||'?'}</b>`:''}</span>${q.pub===false?'<span class="tag lock" title="鎖定題：只有白名單上的人看得到">🔒 鎖定</span>':''}${q.src?`<span class="tag src">${esc(q.src)}</span>`:''}${shownTags(q).map(t=>tagHTML(t,true)).join('')}${(stat||o.extra)?`<span class="qi-stat">${o.extra||''}${stat}</span>`:''}</div>`;}
+  return `<div class="qi-meta">${o.num?`<span class="qi-no">${o.num}</span>`:''}<span class="qi-type">${TYPE_NAME[q.type]}${q.type!=='short'&&!o.noAns?`<b>${ansLetters(q)||'?'}</b>`:''}</span>${q.pub===false?'<span class="tag lock" title="鎖定題：只有成員看得到">🔒 鎖定</span>':''}${q.src?`<span class="tag src">${esc(q.src)}</span>`:''}${shownTags(q).map(t=>tagHTML(t,true)).join('')}${(stat||o.extra)?`<span class="qi-stat">${o.extra||''}${stat}</span>`:''}</div>`;}
 function qStemHTML(q){return `<div class="qi-stem" data-act="preview" data-id="${q.id}">${q.images.length?'<span class="qi-img">圖</span>':''}${esc(clip(plainTbl(q.stem),220))||'<span class="muted">（無題幹）</span>'}</div>`;}
 function preview(id){
   const q=S.questions.get(id);if(!q)return;
@@ -129,7 +129,7 @@ function renderEditor(){
   <div class="field"><label>標籤（用逗號分隔；「分類:名稱」會自動分組，用 / 分子層）</label><input type="text" id="ed-tags" value="${esc(E.tags)}" placeholder="科目:解剖學/上肢, 出處:醫師國考一階/113年第一次">
     ${sug.length?`<div class="chips" style="margin-top:8px">${sug.map(t=>`<button class="chip" data-act="ed-addtag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}</div>
   <div class="field"><label>誰看得到這題</label><div class="seg"><button class="${E.pub===true?'on':''}" data-act="ed-pub" data-v="1">公開</button><button class="${E.pub===false?'on':''}" data-act="ed-pub" data-v="0">🔒 鎖定</button></div>
-    <p class="small muted" style="margin-top:6px">${E.pub===null?'還沒選：儲存時依出處自動決定（醫師國考或沒有出處 → 公開；其他出處 → 鎖定）。':E.pub?'所有人都看得到這題，包括沒登入的人。':'只有白名單上的人登入後看得到這題（題目和圖片都是）。'}</p></div>
+    <p class="small muted" style="margin-top:6px">${E.pub===null?'還沒選：儲存時依出處自動決定（醫師國考或沒有出處 → 公開；其他出處 → 鎖定）。':E.pub?'所有人都看得到這題，包括沒登入的人。':'只有成員登入後看得到這題（題目和圖片都是）。'}</p></div>
   <div class="row-btns" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-act="close">取消</button><button class="btn pri" data-act="ed-save" ${E.uploading?'disabled':''}>儲存</button></div>`);
   const f=$('#ed-file');if(f)f.onchange=()=>{addImages([...f.files]);};
   const box=$('#modal .mbox');

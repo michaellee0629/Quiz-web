@@ -1,7 +1,7 @@
 "use strict";
 /* ============ 帳號：登入、登出、身分；管理員從檔案匯入 ============ */
 
-const ROLE_NAME={admin:'管理員',reader:'可看鎖定題'};
+const ROLE_NAME={admin:'管理員',reader:'成員'};
 function renderAcct(){const b=$('#acctbtn');if(!b)return;
   b.textContent=S.uid?(S.email||'帳號').split('@')[0]:'登入';b.title=S.uid?S.email:'登入';b.classList.toggle('on',!!S.uid);}
 
@@ -12,21 +12,31 @@ function openAcct(){
     <div class="field" style="margin-top:12px"><label>Email</label><input type="email" id="acct-email" autocomplete="email" placeholder="you@example.com"></div>
     <div class="row-btns" style="justify-content:flex-end"><button class="btn pri" data-act="acct-send">寄登入連結</button></div>
     <p id="acct-msg" class="small" style="margin-top:10px"></p>
-    <p class="small muted" style="margin-top:14px">沒登入也可以做公開題目。登入後才能保存筆記、收藏和作答紀錄；鎖定的題目只有題庫管理者加進白名單的帳號看得到。</p>`,'sm');
+    <p class="small muted" style="margin-top:14px">沒登入也可以做公開題目。登入後才能保存筆記、收藏和作答紀錄；鎖定的題目只有成員看得到。</p>`,'sm');
     const i=$('#acct-email');if(i){i.focus();i.onkeydown=e=>{if(e.key==='Enter')sendLink();};}
     return;
   }
   const role=S.role?`<span class="acct-role">${esc(ROLE_NAME[S.role]||S.role)}</span>`:'';
   openModal(`<div class="mhead"><h2>帳號</h2><button class="btn sm ghost" data-act="close">✕</button></div>
   <p><b>${esc(S.email)}</b>${role}</p>
-  <p class="small muted">${S.role?'你看得到所有題目，包括鎖定題。':'你看得到公開題目。若需要看鎖定題，請題庫管理者把這個 email 加進白名單，之後重新整理即可。'}</p>
+  <p class="small muted">${S.role?'你看得到所有題目，包括鎖定題。':'你看得到公開題目。若需要看鎖定題，請題庫管理者把這個 email 加為成員，之後重新整理即可。'}</p>
   <div class="row-btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="acct-out">登出</button></div>
   ${S.canEdit?`<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+  <h3 style="margin:0 0 6px">成員</h3>
+  <p class="small muted">成員登入後看得到鎖定題；管理員還可以改題目、管理成員。對方要用這裡填的 email 登入，加入後重新整理網頁就生效。</p>
+  <div class="row-btns" style="flex-wrap:wrap;gap:6px;margin-top:8px"><input type="email" id="mem-email" placeholder="email" style="flex:1;min-width:12em"><select id="mem-role"><option value="reader">成員</option><option value="admin">管理員</option></select><button class="btn pri" data-act="mem-add">加入</button></div>
+  <div id="mem-list" class="small" style="margin-top:10px">載入中…</div>
+  <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+  <h3 style="margin:0 0 6px">給 Claude 的題庫資料</h3>
+  <p class="small muted">Claude 匯入新題目或重新分類前需要這個檔案（全部題目的文字與標籤，不含圖片與筆記）。檔案裡有鎖定題，只交給 Claude，不要放到 GitHub。</p>
+  <div class="row-btns"><button class="btn" data-act="qb-export">下載題庫資料</button></div>
+  <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
   <h3 style="margin:0 0 6px">從檔案匯入</h3>
   <p class="small muted">選「完整備份」的 zip，或題目包（.json，或含 questions.json 與 images/ 的 .zip）。題目沒寫公開或鎖定的，依出處自動決定。重複匯入同一個檔案是安全的。匯入時請保持頁面開著。</p>
   <div class="row-btns"><label class="btn pri" style="cursor:pointer">選擇檔案<input type="file" id="imp-file" accept=".zip,.json,application/zip,application/json" hidden></label></div>
   <p id="imp-msg" class="small" style="margin-top:10px"></p><div id="imp-log" class="imp-log" hidden></div>
-  <p class="small muted" style="margin-top:12px">白名單在 Supabase 後台的 Table Editor → members 管理：新增一列填 email（小寫），role 填 reader（可看鎖定題）或 admin。</p>`:''}`,'sm');
+`:''}`,'sm');
+  if(S.canEdit)loadMembers();
   const f=$('#imp-file');if(f)f.onchange=()=>{if(f.files[0])importFile(f.files[0]);f.value='';};
 }
 async function sendLink(){
@@ -36,6 +46,21 @@ async function sendLink(){
   try{await sendLoginLink(email);m.textContent=`已寄出登入信到 ${email}，請到信箱點連結（可能在垃圾郵件裡）。在同一台裝置上點最順。`;}
   catch(e){const t=String(e&&e.message||e);m.textContent=/rate|seconds|too many/i.test(t)?'寄太多次了，請過幾分鐘再試。':'寄送失敗：'+t;}
 }
+
+/* ----- 管理員：成員 ----- */
+async function loadMembers(){const el=$('#mem-list');if(!el)return;
+  const {data,error}=await SB.from('members').select('email,role').order('email');
+  if(error){el.textContent='讀取失敗：'+error.message;return;}
+  el.innerHTML=data.length?data.map(m=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(m.email)}</span><span class="acct-role" style="margin:0">${esc(ROLE_NAME[m.role]||m.role)}</span>${m.email===S.email?'<span class="muted">（你）</span>':`<button class="btn sm ghost" data-act="mem-del" data-email="${esc(m.email)}">移除</button>`}</div>`).join(''):'<span class="muted">還沒有成員</span>';}
+async function addMember(){const i=$('#mem-email'),email=(i&&i.value||'').trim().toLowerCase(),role=($('#mem-role')||{}).value||'reader';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('請輸入正確的 email');return;}
+  const {error}=await SB.from('members').upsert({email,role});
+  if(error){toast('加入失敗：'+error.message);return;}
+  i.value='';toast(`已把 ${email} 設為${ROLE_NAME[role]}`);loadMembers();}
+async function removeMember(email){
+  if(!await ask(`把 ${email} 移出成員？對方之後就看不到鎖定題了。`,'移除'))return;
+  const {error}=await SB.from('members').delete().eq('email',email);
+  if(error){toast('移除失敗：'+error.message);return;}toast('已移除');loadMembers();}
 
 /* ----- 管理員：從檔案匯入（完整備份 zip、題目包 json／zip） ----- */
 function impMsg(t){const el=$('#imp-msg');if(el)el.textContent=t;}
@@ -74,9 +99,9 @@ async function importFile(file){
         try{const f=find(id);
           if(!f){if(/^(pub|lock)\//.test(id))newPath.set(id,id);else fail.push(id);}
           else{const n=f.name.split('/').pop(),ext=((n.match(/\.([a-z0-9]{2,4})$/i)||[])[1]||'bin').toLowerCase();
-            const base=id.replace(/^(pub|lock)\//,'').replace(/\.[a-z0-9]{2,4}$/i,'').replace(/[^A-Za-z0-9_\-]/g,'_');
-            const path=folder+'/'+base+'.'+ext;
-            const blob=new Blob([await f.async('arraybuffer')],{type:IMG_TYPE[ext]||'application/octet-stream'});
+            const buf=await f.async('arraybuffer'),blob=new Blob([buf],{type:IMG_TYPE[ext]||'application/octet-stream'});
+            const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(b=>b.toString(16).padStart(2,'0')).join('');
+            const path=folder+'/'+h.slice(0,24)+'.'+ext;
             await retry(()=>putImg(path,blob));newPath.set(id,path);}
         }catch(e){fail.push(id);}
         done++;if(done%5===0||done===total)impMsg(`上傳圖片 ${done}／${total}`);}};
@@ -129,10 +154,17 @@ document.addEventListener('click',async e=>{
     case 'acct':e.preventDefault();openAcct();break;
     case 'acct-send':sendLink();break;
     case 'acct-out':if(await ask('要登出嗎？這台裝置上的題目快取也會一起清掉。','登出'))signOut();break;
+    case 'qb-export':{if(!S.bodies){toast('題目還在下載，請稍候');break;}
+      const out=[...S.questions.values()].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)||a.id.localeCompare(b.id)).map(q=>({id:q.id,...qData(q)}));
+      const d=new Date(),ds=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+      saveBlob(`qbank-export-${ds}.json`,new Blob([JSON.stringify({exportedAt:d.toISOString(),count:out.length,questions:out})],{type:'application/json'}));
+      toast(`已下載 ${out.length} 題`);break;}
+    case 'mem-add':addMember();break;
+    case 'mem-del':removeMember(el.dataset.email);break;
     case 'hidebanner':S.hideBanner=true;render();break;
     case 'bpub':{const v=el.dataset.v==='1',ids=[...S.bank.sel].filter(id=>{const q=S.questions.get(id);return q&&q.pub!==v;});
       if(!ids.length){toast(v?'選取的題目都已經是公開':'選取的題目都已經是鎖定');break;}
-      if(!await ask(`把 ${ids.length} 題設為${v?'公開（所有人都看得到）':'鎖定（只有白名單看得到）'}？`,v?'設為公開':'設為鎖定'))break;
+      if(!await ask(`把 ${ids.length} 題設為${v?'公開（所有人都看得到）':'鎖定（只有成員看得到）'}？`,v?'設為公開':'設為鎖定'))break;
       toast('處理中…');const r=await runPool(ids,id=>saveQuestion({...S.questions.get(id),pub:v}));
       toast(`已更新 ${r.ok} 題`+(r.fail?`，${r.fail} 題失敗`:''));render();break;}
     case 'ed-pub':if(S.ed){syncEd();S.ed.pub=el.dataset.v==='1';renderEditor();}break;

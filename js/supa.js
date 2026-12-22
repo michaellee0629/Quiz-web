@@ -3,13 +3,13 @@
  *
  * 資料放在哪裡（Supabase 專案裡）
  *   questions   每題一列：id、data（題目內容 JSON）、is_public（公開／鎖定）、updated_at
- *   members     白名單：email、role（reader＝可看鎖定題；admin＝可改題目、管白名單）
+ *   members     成員名單：email、role（reader＝成員，可看鎖定題；admin＝管理員，可改題目、管成員）
  *   user_data   每個人自己的資料：user_id、key、data
  *                 key＝題目 id        → 筆記、收藏、錯題本
  *                 key＝_h/s/<id>      → 作答紀錄
  *   Storage 的 qimg（私有 bucket）
  *                 pub/<檔名>   公開題的圖片，所有人可讀
- *                 lock/<檔名>  鎖定題的圖片，只有白名單可讀
+ *                 lock/<檔名>  鎖定題的圖片，只有成員可讀
  *
  * 誰能讀寫什麼由資料庫的 RLS 規則決定（見 README 的 SQL），網頁這邊只是照著用。
  */
