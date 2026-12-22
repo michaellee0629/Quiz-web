@@ -111,6 +111,7 @@ async function boot(){
   S.db=DB;S.user=ME.user;S.uid=ME.user?ME.user.id:null;S.email=ME.email;S.role=ME.role;S.canEdit=ME.role==='admin';
   S.assets={upload:async f=>({id:await uploadImg(f,edPub())})};
   watchAuth();
+  initAvatar();
   if(!S.uid)S.histLoaded=true;
   render();
   loadQuestions(DB);

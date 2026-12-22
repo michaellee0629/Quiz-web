@@ -2,8 +2,23 @@
 /* ============ 帳號：登入、登出、身分；管理員從檔案匯入 ============ */
 
 const ROLE_NAME={admin:'管理員',reader:'成員'};
+/* 頭像：Google 等帳號的大頭照 → Gravatar（用 email 設定的頭像）→ 名字第一個字 */
+const AV={url:'',bad:false};
+async function initAvatar(){
+  if(!S.uid)return;const md=(ME.user&&ME.user.user_metadata)||{};
+  if(md.avatar_url||md.picture){AV.url=md.avatar_url||md.picture;}
+  else if(S.email&&crypto.subtle){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(S.email.trim().toLowerCase()));
+    AV.url='https://gravatar.com/avatar/'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')+'?s=160&d=404';}
+  renderAcct();
+}
+function avName(){const md=(ME.user&&ME.user.user_metadata)||{};return md.full_name||md.name||(S.email||'').split('@')[0];}
+function avHTML(){const n=avName(),ch=(Array.from(n)[0]||'?').toUpperCase();
+  return `<span class="av" aria-hidden="true">${esc(ch)}${AV.url&&!AV.bad?`<img alt="" src="${esc(AV.url)}" referrerpolicy="no-referrer" data-av>`:''}</span>`;}
+function wireAv(root){(root||document).querySelectorAll('img[data-av]').forEach(im=>{im.removeAttribute('data-av');
+  const bad=()=>{AV.bad=true;im.remove();};if(im.complete&&!im.naturalWidth)bad();else im.addEventListener('error',bad,{once:true});});}
 function renderAcct(){const b=$('#acctbtn');if(!b)return;
-  b.textContent=S.uid?(S.email||'帳號').split('@')[0]:'登入';b.title=S.uid?S.email:'登入';b.classList.toggle('on',!!S.uid);}
+  if(!S.uid){b.textContent='登入';b.title='登入';b.classList.remove('on','has-av');return;}
+  b.innerHTML=avHTML()+`<span>${esc(avName())}</span>`;b.title=S.email;b.classList.add('on','has-av');wireAv(b);}
 
 function openAcct(){
   if(!S.uid){
@@ -18,7 +33,8 @@ function openAcct(){
   }
   const role=S.role?`<span class="acct-role">${esc(ROLE_NAME[S.role]||S.role)}</span>`:'';
   openModal(`<div class="mhead"><h2>帳號</h2><button class="btn sm ghost" data-act="close">✕</button></div>
-  <p><b>${esc(S.email)}</b>${role}</p>
+  <div class="acct-head">${avHTML()}<div><b>${esc(avName())}</b>${role}<div class="small muted">${esc(S.email)}</div></div></div>
+  <p class="small muted">頭像來自 <a href="https://gravatar.com" target="_blank" rel="noopener">Gravatar</a>：用這個 email 到 Gravatar 設定大頭照，這裡就會顯示；沒設定就顯示名字的第一個字。</p>
   <p class="small muted">${S.role?'你看得到所有題目，包括鎖定題。':'你看得到公開題目。若需要看鎖定題，請題庫管理者把這個 email 加為成員，之後重新整理即可。'}</p>
   <div class="row-btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="acct-out">登出</button></div>
   ${S.canEdit?`<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
@@ -36,6 +52,7 @@ function openAcct(){
   <div class="row-btns"><label class="btn pri" style="cursor:pointer">選擇檔案<input type="file" id="imp-file" accept=".zip,.json,application/zip,application/json" hidden></label></div>
   <p id="imp-msg" class="small" style="margin-top:10px"></p><div id="imp-log" class="imp-log" hidden></div>
 `:''}`,'sm');
+  wireAv($('#modal'));
   if(S.canEdit)loadMembers();
   const f=$('#imp-file');if(f)f.onchange=()=>{if(f.files[0])importFile(f.files[0]);f.value='';};
 }
