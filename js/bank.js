@@ -375,17 +375,77 @@ async function doImport(){
 }
 
 
-/* ----- export ----- */
-function exportJSON(withNotes,onlyNoted){
-  let qs=allQs();if(onlyNoted)qs=qs.filter(q=>(mine(q.id).note||'').trim());
-  const out=qs.map(q=>{const o={anyOf:q.anyOf||undefined,src:q.src||undefined,type:q.type,stem:q.stem,options:q.options,answer:ansLetters(q),answerText:q.answerText||undefined,explanation:q.explanation||undefined,tags:q.tags,images:q.images.length?q.images:undefined};
-    if(withNotes){const m=mine(q.id);if((m.note||'').trim())o.note=m.note;if(m.star)o.star=true;}return o;});
-  const txt=JSON.stringify(out,null,2);
-  openModal(`<div class="mhead"><h2>匯出 ${out.length} 題</h2><button class="btn sm ghost" data-act="close">✕</button></div>
-  <p class="small muted" style="margin-top:-6px">複製後存成 .json 檔備份；之後在「匯入 → JSON」貼回即可還原${withNotes?'（含筆記與收藏）':''}。</p>
-  <textarea id="exp-txt" rows="14" readonly style="font-family:ui-monospace,monospace;font-size:12.5px">${esc(txt)}</textarea>
-  <div class="row-btns" style="justify-content:flex-end;margin-top:12px">${!withNotes?`<button class="btn" data-act="export2">改成含我的筆記</button>`:''}<button class="btn pri" data-act="copyexp">複製</button></div>`);
+/* ----- 匯出：選範圍（目前篩選／勾選／全部／有筆記）、可含筆記、可連圖片打包 -----
+ * 檔案格式和「帳號 → 從檔案匯入」相同：每題含 id，匯回時同一題會覆蓋，不會重複。
+ * .json：{exportedAt, filter, count, questions:[{id, ...題目欄位, note?, star?}]}
+ * .zip ：questions.json（同上的 questions 陣列）、images/、image-map.json */
+const EXP={scope:'filter',notes:false,imgs:false,busy:false};
+function expFilterText(){const B=S.bank,p=[];
+  if(B.view!=='all')p.push((BANK_VIEWS.find(x=>x[0]===B.view)||[])[1]||'');
+  if(B.node){const nd=pkNode(B.node);if(nd)p.push([...pkTrail(nd),nd.name].join(' › '));}
+  if(B.type)p.push(({single:'單選',multi:'多選',short:'問答'})[B.type]);
+  if(B.media)p.push(({img:'有圖片',tbl:'有表格',none:'沒有圖表'})[B.media]);
+  if(B.search.trim())p.push('搜尋「'+B.search.trim()+'」');
+  return p.filter(Boolean).join('、');}
+function expSets(){const all=allQs(),B=S.bank;
+  return {filter:bankList(),sel:all.filter(q=>B.sel.has(q.id)),all,noted:all.filter(q=>(mine(q.id).note||'').trim())};}
+function openExport(scope){
+  if(!S.bodies){toast('題目還在下載，請稍候');return;}
+  const sets=expSets(),ft=expFilterText();
+  EXP.scope=scope||(S.bank.sel.size?'sel':ft?'filter':'all');EXP.notes=EXP.scope==='noted';EXP.imgs=false;EXP.busy=false;
+  const opt=(v,label,n,sub)=>`<label class="check exp-opt"><input type="radio" name="exp-scope" value="${v}" ${EXP.scope===v?'checked':''} ${n?'':'disabled'}><span><b>${label}</b>　<span class="muted">${n.toLocaleString()} 題</span>${sub?`<br><span class="small muted">${esc(sub)}</span>`:''}</span></label>`;
+  openModal(`<div class="mhead"><h2>匯出題目</h2><button class="btn sm ghost" data-act="close">✕</button></div>
+  <div class="field"><label>要匯出哪些題目</label><div class="exp-opts">
+    ${opt('filter','目前篩選的題目',sets.filter.length,ft?'條件：'+ft:'沒有設定篩選條件（等於全部）。先在左邊點科目或出處，或用上方的搜尋與篩選。')}
+    ${S.bank.sel.size?opt('sel','已勾選的題目',sets.sel.length,''):''}
+    ${scope==='noted'?opt('noted','有我的筆記的題目',sets.noted.length,''):''}
+    ${opt('all','全部題目',sets.all.length,'')}
+  </div></div>
+  <div class="field"><label>內容</label><div class="exp-opts">
+    <label class="check"><input type="checkbox" id="exp-notes" ${EXP.notes?'checked':''}><span>含我的筆記和收藏</span></label>
+    <label class="check"><input type="checkbox" id="exp-imgs"><span>連同圖片一起下載（存成 .zip，檔案比較大）</span></label>
+  </div></div>
+  <p class="small muted">${S.canEdit?'檔案可以在「帳號 → 從檔案匯入」匯回：同一題會覆蓋，不會重複。':'檔案是 JSON 格式，可以用文字編輯器或程式打開。'}</p>
+  <p id="exp-msg" class="small" style="min-height:1.4em"></p>
+  <div class="row-btns" style="justify-content:flex-end"><button class="btn" data-act="close">取消</button><button class="btn pri" id="exp-go" data-act="exp-go"></button></div>`,'sm');
+  const upd=()=>{const n=(expSets()[EXP.scope]||[]).length,b=$('#exp-go');if(b){b.textContent=`下載 ${n.toLocaleString()} 題`+(EXP.imgs?'（zip）':'');b.disabled=!n||EXP.busy;}};
+  $$('input[name="exp-scope"]').forEach(r=>r.addEventListener('change',()=>{EXP.scope=r.value;upd();}));
+  $('#exp-notes').addEventListener('change',e=>{EXP.notes=e.target.checked;});
+  $('#exp-imgs').addEventListener('change',e=>{EXP.imgs=e.target.checked;upd();});
+  upd();
 }
+function expName(){const d=new Date(),ds=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  const what=EXP.scope==='all'?'全部':EXP.scope==='sel'?'勾選':EXP.scope==='noted'?'有筆記':(expFilterText()||'全部');
+  const n=(expSets()[EXP.scope]||[]).length;
+  return `題庫匯出-${what.replace(/[\\/:*?"<>|›「」\s]+/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'').slice(0,60)}-${n}題-${ds}`;}
+async function doExport(){
+  if(EXP.busy)return;const L=expSets()[EXP.scope]||[];if(!L.length)return;
+  const msg=t=>{const el=$('#exp-msg');if(el)el.textContent=t;},b=$('#exp-go');
+  const items=L.map(q=>{const o={id:q.id,...qData(q)};if(EXP.notes){const m=mine(q.id);if((m.note||'').trim())o.note=m.note;if(m.star)o.star=true;}return o;});
+  const name=expName();
+  if(!EXP.imgs){
+    saveBlob(name+'.json',new Blob([JSON.stringify({exportedAt:new Date().toISOString(),filter:EXP.scope==='filter'?expFilterText():EXP.scope,count:items.length,questions:items},null,1)],{type:'application/json'}));
+    toast(`已下載 ${items.length} 題`);closeModal();return;}
+  EXP.busy=true;if(b)b.disabled=true;
+  try{
+    msg('準備壓縮程式…');await loadJSZip();const zip=new JSZip();
+    zip.file('questions.json',JSON.stringify(items,null,1));
+    const ids=uniq(items.flatMap(q=>q.images||[])).filter(x=>typeof x==='string'&&!x.startsWith('data:'));
+    const map={},fail=[];let done=0;const todo=[...ids];
+    const work=async()=>{for(let id=todo.shift();id!==undefined;id=todo.shift()){
+      try{const u=await imgUrl(id);if(!u)throw 0;const r=await fetch(u);if(!r.ok)throw 0;const blob=await r.blob();const ct=(blob.type||'').split(';')[0];
+        const f='images/'+id.replace(/\//g,'_')+(/\.[a-z0-9]{2,4}$/i.test(id)?'':'.'+(EXT[ct]||'bin'));zip.file(f,blob);map[id]={file:f};}
+      catch(e){fail.push(id);}
+      done++;if(done%5===0||done===ids.length)msg(`下載圖片 ${done}／${ids.length}`);}};
+    if(ids.length)await Promise.all([work(),work(),work(),work()]);
+    zip.file('image-map.json',JSON.stringify(map));
+    msg('壓縮中…');const out=await zip.generateAsync({type:'blob'});
+    saveBlob(name+'.zip',out);
+    toast(`已下載 ${items.length} 題、${ids.length-fail.length} 張圖片`+(fail.length?`（${fail.length} 張失敗）`:''));closeModal();
+  }catch(e){msg('匯出失敗：'+((e&&e.message)||e));}
+  finally{EXP.busy=false;if(b)b.disabled=false;}
+}
+function exportJSON(withNotes,onlyNoted){openExport(onlyNoted?'noted':undefined);}
 
 /* ----- 完整備份（擁有者／編輯者）：題目、圖片、標籤設定、自己的筆記打包成 zip -----
  * questions.json 是題目包格式（每題含 id），交給 Claude 當題目包登記就能整批寫回。

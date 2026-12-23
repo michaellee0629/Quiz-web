@@ -141,9 +141,9 @@ document.addEventListener('click',async e=>{
     case 'iedit':{const i=+el.dataset.i;const p=S.imp.parsed[i];openEditor({...p,id:'tmp'},q=>{q._note=p._note;q._star=p._star;S.imp.parsed[i]=q;render();});break;}
     case 'isave':S.imp.tags=$('#itags').value;doImport();break;
     case 'npractice':startSession(notedQs(),{...F,count:'all'},'有筆記的題目');break;
-    case 'export':exportJSON(false);break;
+    case 'export':openExport();break;
+    case 'exp-go':doExport();break;
     case 'backup':runBackup();break;
-    case 'export2':exportJSON(true);break;
     case 'nexport':exportJSON(true,true);break;
     case 'copyexp':{const t=$('#exp-txt');try{await navigator.clipboard.writeText(t.value);toast('已複製');}catch(_){t.select();toast('請按 Ctrl/⌘+C 複製');}break;}
   }

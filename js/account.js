@@ -140,11 +140,16 @@ async function importFile(file){
       imap=(await readJSON(zip,'image-map.json'))||{};
       notes=await readJSON(zip,'my-notes-and-wrongbook.json');hist=await readJSON(zip,'my-history.json');
     }else items=JSON.parse(await file.text());
+    if(items&&!Array.isArray(items)&&Array.isArray(items.questions))items=items.questions;
     if(!Array.isArray(items))throw new Error('檔案裡找不到題目陣列（questions.json）');
     const sets=items.filter(r=>r&&typeof r.id==='string'&&ID_OK.test(r.id)&&!r.op);
     const ops=items.filter(r=>r&&typeof r.id==='string'&&ID_OK.test(r.id)&&r.op);
     const badN=items.length-sets.length-ops.length;if(badN)impLog(`略過 ${badN} 筆格式不對的資料`);
     for(const r of sets)if(typeof r.pub!=='boolean')r.pub=autoPub((Array.isArray(r.tags)?r.tags:[]).map(normTag));
+    /* 匯出檔裡的 note、star（自己的筆記與收藏）：補進個人資料 */
+    for(const r of sets){if((typeof r.note==='string'&&r.note.trim())||r.star){if(!notes||typeof notes!=='object')notes={};
+      if(!notes[r.id])notes[r.id]={...(typeof r.note==='string'&&r.note.trim()?{note:r.note,at:Date.now()}:{}),...(r.star?{star:true}:{})};}
+      delete r.note;delete r.star;}
     impLog(`題目 ${sets.length} 題（公開 ${sets.filter(r=>r.pub).length}、鎖定 ${sets.filter(r=>!r.pub).length}）${ops.length?`，其他操作 ${ops.length} 筆`:''}`);
 
     /* 1. 圖片：同一張圖只要有一題公開就放 pub/，否則放 lock/ */

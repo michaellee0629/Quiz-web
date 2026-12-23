@@ -948,3 +948,7 @@ details.help summary{cursor:pointer;font-weight:700}
 .mem-edit{padding:2px 0 8px}
 .mem-books{display:grid;gap:6px;max-height:240px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg)}
 .mem-books .check{display:flex;gap:8px;align-items:flex-start}
+
+.exp-opts{display:grid;gap:8px}
+.exp-opt{align-items:flex-start}
+.exp-opt input{margin-top:3px}
