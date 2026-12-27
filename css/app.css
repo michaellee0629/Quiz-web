@@ -505,8 +505,8 @@ body:has(.sdock) #toast{bottom:88px}
 .rlist details{border-top:1px solid var(--line)}
 .rlist summary{list-style:none;display:flex;gap:10px;align-items:center;padding:11px 4px;cursor:pointer}
 .rlist summary::-webkit-details-marker{display:none}
-.rlist .mk{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700}
-.rlist .mk.ok{background:var(--ok-soft);color:var(--ok)} .rlist .mk.bad{background:var(--bad-soft);color:var(--bad)} .rlist .mk.na{background:var(--bg2);color:var(--muted);border:1px solid var(--line2)}
+.rlist summary>.mk{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700}
+.rlist summary>.mk.ok{background:var(--ok-soft);color:var(--ok)} .rlist summary>.mk.bad{background:var(--bad-soft);color:var(--bad)} .rlist summary>.mk.na{background:var(--bg2);color:var(--muted);border:1px solid var(--line2)}
 .rlist summary>.small{font-family:var(--numf)}
 .rlist .s{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .12s}
 .rlist summary:hover .s{color:var(--accent)}
@@ -571,7 +571,7 @@ body:has(.sdock) #toast{bottom:88px}
 .mdhelp code{font-family:var(--mono);font-size:12px;background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink)}
 .mdb{border:0;background:none;padding:4px 8px;border-radius:7px;font-size:13px;color:var(--muted);min-width:30px;line-height:1.4}
 .mdb:hover,.mdb.on{background:var(--accent-soft);color:var(--accent)}
-.mdb .mk{background:color-mix(in srgb,#facc15 45%,transparent);border-radius:3px;padding:0 3px;color:var(--ink)}
+.mdb .mk{background:color-mix(in srgb,#facc15 45%,transparent);border-radius:3px;padding:0 3px;color:var(--ink);white-space:nowrap;display:inline}
 .mdsep{width:1px;height:18px;background:var(--line2);margin:0 3px}
 .field>.flab .mdb{padding:2px 8px}
 
